@@ -1358,8 +1358,17 @@ final class CaptureController: ObservableObject {
         else {
             throw CaptureError.noDisplay
         }
-        // 吸附到窗口时单独采集该窗口，圆角外为透明，避免把窗口投影一起截进来
-        let rawCrop = await captureWindowImage(selection.windowID, content: content) ?? regionCrop
+        // 吸附到窗口时单独采集该窗口，圆角外为透明，避免把窗口投影一起截进来。
+        // 对于附着在父窗口上的 Sheet / 模态子弹窗，ScreenCaptureKit 会把整个父子窗口组
+        // 带阴影合并后等比缩放到弹窗尺寸里（导致父窗口被截入、底部留白），此时回退到冻结帧裁剪。
+        let windowCrop = await captureWindowImage(selection.windowID, content: content)
+        let rawCrop: CGImage
+        if let windowCrop,
+           Self.isValidSingleWindowCapture(windowCrop, matching: regionCrop) {
+            rawCrop = windowCrop
+        } else {
+            rawCrop = regionCrop
+        }
         let cropped = drawCursor(
             context.cursor,
             onto: rawCrop,
@@ -1470,6 +1479,97 @@ final class CaptureController: ObservableObject {
             contentFilter: filter,
             configuration: config
         )
+    }
+
+    /// 校验 `SCContentFilter(desktopIndependentWindow:)` 采集结果是否确实是单窗口 1:1 画面。
+    /// macOS 上对 Sheet / 附着子窗口按单窗采集时，ScreenCaptureKit 会把父子窗口组与阴影
+    /// 一起合入并等比缩放进子窗口尺寸，造成四周透明投影留白、底部大片空白以及内容错位。
+    static func isValidSingleWindowCapture(_ windowImage: CGImage, matching regionCrop: CGImage) -> Bool {
+        guard windowImage.width >= 16, windowImage.height >= 16 else { return false }
+
+        let gridSize = 64
+        guard let windowPixels = sampleRGBA(windowImage, size: gridSize) else { return false }
+
+        func alpha(at x: Int, _ y: Int) -> UInt8 {
+            windowPixels[(y * gridSize + x) * 4 + 3]
+        }
+
+        // 1. 正常的单窗无投影采集（ignoreShadowsSingleWindow = true）会铺满四条边中点
+        //    （仅四个圆角透明）；若四边中点出现透明留白/投影边，说明实际截到了缩放后的窗口组。
+        let mid = gridSize / 2
+        let edgeAlphas = [
+            alpha(at: mid, 0),
+            alpha(at: mid, gridSize - 1),
+            alpha(at: 0, mid),
+            alpha(at: gridSize - 1, mid),
+        ]
+        if edgeAlphas.contains(where: { $0 < 20 }) {
+            return false
+        }
+
+        // 2. 尺寸一致时（窗口未超出屏幕边界），比对内部区域与冻结帧裁剪的视觉一致性。
+        let sizeMatches = abs(windowImage.width - regionCrop.width) <= 4
+            && abs(windowImage.height - regionCrop.height) <= 4
+        guard sizeMatches, let regionPixels = sampleRGBA(regionCrop, size: gridSize) else {
+            return true
+        }
+
+        let inset = 8 // 避开四个圆角区域（内缩 12.5%）
+        var interiorCount = 0
+        var transparentHoles = 0
+        var opaqueCount = 0
+        var matchedOpaque = 0
+
+        for y in inset..<(gridSize - inset) {
+            for x in inset..<(gridSize - inset) {
+                interiorCount += 1
+                let idx = (y * gridSize + x) * 4
+                let wa = windowPixels[idx + 3]
+                if wa < 20 {
+                    transparentHoles += 1
+                    continue
+                }
+                // 仅对不透明像素比对 RGB，避免磨砂/半透明窗口因背景合成差异被误判
+                if wa >= 240 {
+                    opaqueCount += 1
+                    let dr = abs(Int(windowPixels[idx]) - Int(regionPixels[idx]))
+                    let dg = abs(Int(windowPixels[idx + 1]) - Int(regionPixels[idx + 1]))
+                    let db = abs(Int(windowPixels[idx + 2]) - Int(regionPixels[idx + 2]))
+                    if (dr + dg + db) <= 28 * 3 {
+                        matchedOpaque += 1
+                    }
+                }
+            }
+        }
+
+        if Double(transparentHoles) / Double(max(1, interiorCount)) > 0.15 {
+            return false
+        }
+        if opaqueCount >= 64, Double(matchedOpaque) / Double(opaqueCount) < 0.65 {
+            return false
+        }
+        return true
+    }
+
+    private static func sampleRGBA(_ image: CGImage, size: Int) -> [UInt8]? {
+        let bytesPerRow = size * 4
+        var buffer = [UInt8](repeating: 0, count: size * bytesPerRow)
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                data: &buffer,
+                width: size,
+                height: size,
+                bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              )
+        else {
+            return nil
+        }
+        context.interpolationQuality = .medium
+        context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+        return buffer
     }
 
     private func makeCaptureRequest(

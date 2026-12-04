@@ -6,6 +6,24 @@
     <description>YouShot 自分发更新</description>
     <language>zh-CN</language>
 <item>
+  <title>1.1.2</title>
+  <pubDate>Fri, 04 Dec 2026 14:49:42 +0800</pubDate>
+  <sparkle:version>5</sparkle:version>
+  <sparkle:shortVersionString>1.1.2</sparkle:shortVersionString>
+  <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+        <description><![CDATA[
+<h3>Changes</h3>
+<ul>
+  <li>修复自动窗口吸附选中 Sheet / 模态子弹窗时，确认截图会将父窗口与投影一并缩放截入并导致底部留白的问题：增加单窗采集结果校验，异常时自动回退到触发瞬间的整屏冻结帧裁剪，保证所见即所得。</li>
+</ul>
+]]></description>
+  <enclosure
+    url="https://github.com/lageev/youshot/releases/download/v1.1.2/YouShot-1.1.2.zip"
+    sparkle:edSignature="WaugVaJtRJ9jXvR3ccBa5GOJMxKXCrHxn3bBRHoepOH1jZ+RiHxFgkuz4Agyg8elsDKNkSI3wBoPhoay35B9Aw=="
+    length="3892624"
+    type="application/octet-stream"/>
+</item>
+<item>
   <title>1.1.1</title>
   <pubDate>Wed, 25 Nov 2026 15:43:11 +0800</pubDate>
   <sparkle:version>4</sparkle:version>
