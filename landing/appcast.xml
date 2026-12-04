@@ -7,7 +7,7 @@
     <language>zh-CN</language>
 <item>
   <title>1.1.2</title>
-  <pubDate>Fri, 04 Dec 2026 14:49:42 +0800</pubDate>
+  <pubDate>Fri, 04 Dec 2026 15:30:48 +0800</pubDate>
   <sparkle:version>5</sparkle:version>
   <sparkle:shortVersionString>1.1.2</sparkle:shortVersionString>
   <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
@@ -19,8 +19,8 @@
 ]]></description>
   <enclosure
     url="https://github.com/lageev/youshot/releases/download/v1.1.2/YouShot-1.1.2.zip"
-    sparkle:edSignature="WaugVaJtRJ9jXvR3ccBa5GOJMxKXCrHxn3bBRHoepOH1jZ+RiHxFgkuz4Agyg8elsDKNkSI3wBoPhoay35B9Aw=="
-    length="3892624"
+    sparkle:edSignature="hmXJBeLLuvvIyivFprUI7dpa1jvEXLtOr5efbv8VIPPHJmY+xxgnN0hcCMLV6w7DdeNxnxrzdpdh4j16TByRDQ=="
+    length="3912216"
     type="application/octet-stream"/>
 </item>
 <item>
